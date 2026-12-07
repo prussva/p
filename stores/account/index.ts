@@ -301,6 +301,23 @@ export const useAccountStore = create<AccountsStorage>()(
             return account;
           }),
         }),
+      setTransportOptions: options =>
+        set({
+          accounts: get().accounts.map(account => {
+            if (account.id === get().lastUsedAccount) {
+              return {
+                ...account,
+                transport: {
+                  ...account.transport,
+                  enabled: account.transport?.enabled ?? true,
+                  defaultApp: account.transport?.defaultApp ?? "google_maps",
+                  ...options,
+                },
+              };
+            }
+            return account;
+          }),
+        }),
       initializeTransport: async (address: string | undefined) => {
         const config = await initializeTransport(address);
         log(`Initialized transport at ${JSON.stringify(config.schoolAddress) ?? 'undefined'}`);

@@ -128,6 +128,18 @@ function RootNavigatorContent() {
           }}
         />
         <Stack.Screen
+          name="(modals)/transit"
+          options={{
+            headerShown: false,
+            headerTitle: t("Transport_Itinerary"),
+            presentation: Platform.OS === "android" ? "card" : "formSheet",
+            contentStyle: {
+              borderRadius: Platform.OS === "ios" ? 30 : 0,
+              overflow: Platform.OS === "ios" ? "hidden" : "visible",
+            },
+          }}
+        />
+        <Stack.Screen
           name="(modals)/notifications"
           options={{
             headerShown: false,

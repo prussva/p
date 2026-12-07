@@ -9,6 +9,13 @@ struct HomeView: View {
             let next = store.snapshot.courses.first { $0.endDate > now && !$0.canceled }
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
+                    if let trip = store.snapshot.transit,
+                       trip.leaveDate.timeIntervalSince(now) < 3 * 3600,
+                       trip.arriveDate > now {
+                        SectionHeader(trip.isDeparture ? "Pour aller en cours" : "Retour à la maison")
+                        NavigationLink { TransitView() } label: { TripRow(trip: trip) }
+                            .buttonStyle(.plain)
+                    }
                     if let c = next {
                         SectionHeader(c.startDate <= now ? "En cours" : "Prochain cours · " + untilText(c.startDate, now))
                         CourseCard(course: c)

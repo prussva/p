@@ -3,7 +3,7 @@ import { useTheme } from "expo-router/react-navigation";
 import * as React from "react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { Image, Modal } from "react-native";
+import { Image, Modal, TextInput } from "react-native";
 
 import SettingsHeader from "@/components/SettingsHeader";
 import { AvailableTransportServices } from "@/constants/AvailableTransportServices";
@@ -14,6 +14,9 @@ import { AddressModal } from "@/app/(modals)/address";
 import { TransportAddress } from "@/stores/account/types";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { runsIOS26 } from "@/ui/utils/IsLiquidGlass";
+import { DEFAULT_ARRIVAL_MARGIN } from "@/utils/transit/plan";
+
+const MARGINS = [0, 5, 10, 15, 20];
 
 export default function TransportView() {
   const accountStore = useAccountStore();
@@ -138,6 +141,60 @@ export default function TransportView() {
       <List.View style={{ marginVertical: 10 }}>
         <Typography variant={"caption"} color={"textSecondary"}>
           {t("Settings_Transport_Address_Description")}
+        </Typography>
+      </List.View>
+
+      <List.SectionTitle>
+        <List.Label>{t("Settings_Transport_Itinerary_Title")}</List.Label>
+      </List.SectionTitle>
+      <List.Section id="transport-itinerary">
+        <List.Item
+          onPress={() => {
+            if (!transportEnabled) { return; }
+            const current = transport?.arrivalMargin ?? DEFAULT_ARRIVAL_MARGIN;
+            const next = MARGINS[(MARGINS.indexOf(current) + 1) % MARGINS.length];
+            accountStore.setTransportOptions({ arrivalMargin: next });
+          }}
+          style={{ opacity: transportEnabled ? 1 : 0.5 }}
+        >
+          <List.Leading>
+            <Papicons name={"Clock"} fill={theme.colors.text} opacity={0.7} />
+          </List.Leading>
+          <Typography numberOfLines={1}>
+            {t("Settings_Transport_Margin_Title")}
+          </Typography>
+          <Typography color={"textSecondary"} numberOfLines={2}>
+            {t("Settings_Transport_Margin_Description")}
+          </Typography>
+          <List.Trailing>
+            <Typography variant={"title"} color={"#E8901C"}>
+              {`${transport?.arrivalMargin ?? DEFAULT_ARRIVAL_MARGIN} min`}
+            </Typography>
+          </List.Trailing>
+        </List.Item>
+        <List.Item style={{ opacity: transportEnabled ? 1 : 0.5 }}>
+          <List.Leading>
+            <Papicons name={"Password"} fill={theme.colors.text} opacity={0.7} />
+          </List.Leading>
+          <Typography numberOfLines={1}>
+            {t("Settings_Transport_Key_Title")}
+          </Typography>
+          <TextInput
+            editable={transportEnabled}
+            defaultValue={transport?.apiKey ?? ""}
+            placeholder={process.env.EXPO_PUBLIC_NAVITIA_TOKEN ? t("Settings_Transport_Key_Default") : t("Settings_Transport_Key_Placeholder")}
+            placeholderTextColor={theme.colors.text + "60"}
+            autoCapitalize="none"
+            autoCorrect={false}
+            secureTextEntry
+            onEndEditing={e => accountStore.setTransportOptions({ apiKey: e.nativeEvent.text.trim() || undefined })}
+            style={{ color: theme.colors.text, fontSize: 15, fontFamily: "medium", paddingVertical: 2 }}
+          />
+        </List.Item>
+      </List.Section>
+      <List.View style={{ marginVertical: 10 }}>
+        <Typography variant={"caption"} color={"textSecondary"}>
+          {t("Settings_Transport_Key_Description")}
         </Typography>
       </List.View>
 

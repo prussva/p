@@ -4,6 +4,7 @@ import React, { useMemo, useRef } from "react";
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { Course as SharedCourse, CourseStatus } from "@/services/shared/timetable";
+import { Transit } from "@/components/Transit";
 import { TransportStorage } from "@/stores/account/types";
 import Course from "@/ui/components/Course";
 import SafeHorizontalView from "@/ui/components/SafeHorizontalView";
@@ -94,6 +95,19 @@ export const CalendarDay = React.memo(({ dayDate, width, courses, isRefreshing, 
   const enrichedEvents = useMemo(() => {
     if (!dayEvents || dayEvents.length === 0) {return dayEvents;}
     const result: any[] = [];
+    const showTransit = transportInfo?.enabled ?? false;
+    // Canceled courses don't need you there.
+    const held = dayEvents.filter(ev => ev.status !== CourseStatus.CANCELED);
+
+    // Home → school, to be there for the first course
+    if (showTransit && held.length > 0) {
+      result.push({
+        id: `transit-departure-${dayDate.toDateString()}`,
+        type: "transit",
+        isDeparture: true,
+        targetTime: Math.floor(held[0].from.getTime() / 1000),
+      });
+    }
 
     // Add separator between events
     for (let i = 0; i < dayEvents.length; i++) {
@@ -116,8 +130,18 @@ export const CalendarDay = React.memo(({ dayDate, width, courses, isRefreshing, 
       }
     }
 
+    // School → home, once the last course ends
+    if (showTransit && held.length > 0) {
+      result.push({
+        id: `transit-arrival-${dayDate.toDateString()}`,
+        type: "transit",
+        isDeparture: false,
+        targetTime: Math.floor(held[held.length - 1].to.getTime() / 1000),
+      });
+    }
+
     return result;
-  }, [dayEvents]);
+  }, [dayEvents, transportInfo?.enabled, dayDate]);
 
   const isEmpty = enrichedEvents.length === 0;
 
@@ -149,6 +173,18 @@ export const CalendarDay = React.memo(({ dayDate, width, courses, isRefreshing, 
           </SafeHorizontalView>
         }
         renderItem={({ item }: { item: SharedCourse }) => {
+          if ((item as any).type === "transit") {
+            return (
+              <SafeHorizontalView base={12}>
+                <Transit
+                  isDeparture={(item as any).isDeparture}
+                  targetTime={(item as any).targetTime}
+                  transport={transportInfo}
+                />
+              </SafeHorizontalView>
+            );
+          }
+
           if ((item as any).type === "separator") {
             return (
               <SafeHorizontalView base={12}>
@@ -201,6 +237,7 @@ export const CalendarDay = React.memo(({ dayDate, width, courses, isRefreshing, 
     prevProps.isRefreshing === nextProps.isRefreshing &&
     prevProps.hasError === nextProps.hasError &&
     prevProps.onRefresh === nextProps.onRefresh &&
+    prevProps.transportInfo === nextProps.transportInfo &&
     areCoursesEquivalent(prevProps.courses, nextProps.courses)
   );
 });

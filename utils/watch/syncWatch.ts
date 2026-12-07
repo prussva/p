@@ -7,6 +7,8 @@ import { getSubjectEmoji } from "@/utils/subjects/emoji";
 import { getSubjectName } from "@/utils/subjects/name";
 import { error, warn } from "@/utils/logger/logger";
 import { sendToWatch, watchIsSupported } from "@/modules/papillon-watch";
+import { useAccountStore } from "@/stores/account";
+import { formatDistance, formatMinutes, getTransitProvider, isCurrentLocation, planSchoolTrip } from "@/utils/transit/plan";
 
 /**
  * Snapshot sent to the Apple Watch. Dates are epoch seconds. Keep it small:
@@ -25,6 +27,18 @@ export interface WatchSnapshot {
   };
   menu: { date: number; lunch?: WatchMeal; dinner?: WatchMeal }[];
   cards: { id: string; label: string; amount: number; currency: string; lunchRemaining: number; qr?: string }[];
+  transit?: WatchTrip;
+}
+export interface WatchLine { code: string; color: string; textColor: string; mode: string }
+export interface WatchTrip {
+  isDeparture: boolean;
+  leave: number;
+  arrive: number;
+  destination: string;
+  lines: WatchLine[];
+  disrupted?: "warning" | "blocking";
+  alert?: string;
+  steps: { kind: "walk" | "transit" | "wait"; time: number; minutes: number; title: string; detail?: string; line?: WatchLine }[];
 }
 export interface WatchMeal { [course: string]: { name: string; allergens?: string[] }[] }
 
@@ -131,6 +145,8 @@ export async function syncWatch(force = false): Promise<void> {
     qr: await guard("qr", async () => (await manager.getCanteenQRCodes(b.createdByAccount)).data, undefined),
   })));
 
+  const transit = await guard("transit", () => nextTrip(timetable.flatMap(day => day.courses)), undefined);
+
   const snapshot: WatchSnapshot = {
     version: 1,
     updated: sec(Date.now()),
@@ -140,6 +156,7 @@ export async function syncWatch(force = false): Promise<void> {
     grades,
     menu: menus.map(m => ({ date: sec(m.date), lunch: meal(m.lunch), dinner: meal(m.dinner) })),
     cards,
+    transit,
   };
 
   try {
@@ -147,4 +164,82 @@ export async function syncWatch(force = false): Promise<void> {
   } catch (e) {
     error(`watch sync failed: ${String(e)}`, "syncWatch");
   }
+}
+
+/**
+ * The trip the student makes next: to school before the first course of the
+ * day, home after the last one, or to school for tomorrow's first course.
+ */
+async function nextTrip(all: { from: Date; to: Date; status?: CourseStatus; type?: CourseType }[]): Promise<WatchTrip | undefined> {
+  const { accounts, lastUsedAccount } = useAccountStore.getState();
+  const transport = accounts.find(a => a.id === lastUsedAccount)?.transport;
+  if (!transport?.enabled || !transport.homeAddress || !transport.schoolAddress || !getTransitProvider(transport)) {
+    return undefined;
+  }
+
+  const now = Date.now();
+  const held = all
+    .filter(c => c.type === CourseType.LESSON && c.status !== CourseStatus.CANCELED)
+    .sort((a, b) => a.from.getTime() - b.from.getTime());
+  const byDay = new Map<string, typeof held>();
+  for (const c of held) {
+    const key = c.from.toDateString();
+    byDay.set(key, [...(byDay.get(key) ?? []), c]);
+  }
+
+  let target: { isDeparture: boolean; time: number } | undefined;
+  for (const day of byDay.values()) {
+    const first = day[0];
+    const last = day[day.length - 1];
+    if (first.from.getTime() > now) { target = { isDeparture: true, time: sec(first.from) }; break; }
+    if (last.to.getTime() + 2 * 3600_000 > now && !isCurrentLocation(transport.homeAddress)) {
+      target = { isDeparture: false, time: Math.max(sec(last.to), sec(now)) };
+      break;
+    }
+  }
+  if (!target) { return undefined; }
+  // "Here" is only meaningful for a trip about to start.
+  if (target.isDeparture && isCurrentLocation(transport.homeAddress) && target.time * 1000 - now > 12 * 3600_000) {
+    return undefined;
+  }
+
+  const [journey] = await planSchoolTrip({ transport, isDeparture: target.isDeparture, targetTime: target.time, count: 1 });
+  if (!journey) { return undefined; }
+
+  const line = (l: { code: string; color: string; textColor: string; mode: string }): WatchLine =>
+    ({ code: l.code, color: l.color, textColor: l.textColor, mode: l.mode });
+  const worst = journey.disruptions.find(d => d.level === "blocking") ?? journey.disruptions.find(d => d.level === "warning");
+
+  return {
+    isDeparture: target.isDeparture,
+    leave: journey.departure,
+    arrive: journey.arrival,
+    destination: (target.isDeparture ? transport.schoolAddress : transport.homeAddress)?.firstTitle ?? "",
+    lines: journey.lines.map(line),
+    disrupted: worst?.level === "info" ? undefined : (worst?.level as WatchTrip["disrupted"]),
+    alert: worst ? `${worst.line ? `${worst.line} · ` : ""}${worst.title}`.slice(0, 160) : undefined,
+    steps: journey.legs.map(leg => {
+      const minutes = Math.max(1, Math.round(leg.duration / 60));
+      if (leg.kind === "transit") {
+        return {
+          kind: "transit" as const,
+          time: leg.departure,
+          minutes,
+          title: leg.from.name,
+          detail: leg.line.direction ?? leg.to.name,
+          line: line(leg.line),
+        };
+      }
+      if (leg.kind === "walk") {
+        return {
+          kind: "walk" as const,
+          time: leg.departure,
+          minutes,
+          title: leg.to.name,
+          detail: [formatMinutes(leg.duration), formatDistance(leg.distance)].filter(Boolean).join(" · "),
+        };
+      }
+      return { kind: "wait" as const, time: leg.departure, minutes, title: "" };
+    }),
+  };
 }

@@ -26,3 +26,8 @@ Home screen / pull-to-refresh ──► syncWatch()  ──► PapillonWatch.sen
 ```
 
 Snapshot schema: `WatchSnapshot` in `utils/watch/syncWatch.ts` ⇄ `Models.swift`.
+
+## Départ (transports)
+
+The phone sends the next home ↔ school trip in `snapshot.transit` (see `utils/watch/syncWatch.ts`).
+The watch shows it on Accueil and in its own "Départ" tab (`Views/TransitView.swift`). Add that file to the watch target.

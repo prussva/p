@@ -9,6 +9,8 @@ struct WatchSnapshot: Codable, Equatable {
     var grades: WGrades
     var menu: [WMenuDay]
     var cards: [WCard]
+    /// Next trip between home and school (absent when transport is off).
+    var transit: WTrip?
 
     static let empty = WatchSnapshot(version: 1, updated: 0, courses: [], tasks: [], grades: WGrades(average: nil, classAverage: nil, recent: []), menu: [], cards: [])
 }
@@ -76,4 +78,34 @@ struct WCard: Codable, Equatable, Identifiable {
     var currency: String
     var lunchRemaining: Double
     var qr: String?
+}
+
+struct WLine: Codable, Equatable, Hashable {
+    var code: String
+    var color: String
+    var textColor: String
+    var mode: String
+}
+
+struct WStep: Codable, Equatable {
+    var kind: String // "walk" | "transit" | "wait"
+    var time: TimeInterval
+    var minutes: Int
+    var title: String
+    var detail: String?
+    var line: WLine?
+    var date: Date { Date(timeIntervalSince1970: time) }
+}
+
+struct WTrip: Codable, Equatable {
+    var isDeparture: Bool
+    var leave: TimeInterval
+    var arrive: TimeInterval
+    var destination: String
+    var lines: [WLine]
+    var disrupted: String? // "warning" | "blocking"
+    var alert: String?
+    var steps: [WStep]
+    var leaveDate: Date { Date(timeIntervalSince1970: leave) }
+    var arriveDate: Date { Date(timeIntervalSince1970: arrive) }
 }

@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// Same tabs as the phone app: Accueil, Calendrier, Tâches, Notes, Menu, Cartes.
+/// Same tabs as the phone app: Accueil, Départ, Calendrier, Tâches, Notes, Menu, Cartes.
 struct RootView: View {
     @EnvironmentObject var store: WatchStore
 
     var body: some View {
         TabView {
             NavigationStack { HomeView() }
+            if store.snapshot.transit != nil {
+                NavigationStack { TransitView() }
+            }
             NavigationStack { CoursesView() }
             NavigationStack { TasksView() }
             NavigationStack { GradesView() }

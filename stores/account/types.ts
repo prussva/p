@@ -33,6 +33,7 @@ export interface AccountsStorage {
   setTransportService: (id: string) => void;
   setTransportHomeAddress: (address: TransportAddress) => void;
   setTransportSchoolAddress: (address: TransportAddress) => void;
+  setTransportOptions: (options: Partial<Pick<TransportStorage, "apiKey" | "arrivalMargin">>) => void;
   initializeTransport: (address: string | undefined) => void;
 }
 
@@ -84,6 +85,10 @@ export interface TransportStorage {
   homeAddress?: TransportAddress;
   schoolAddress?: TransportAddress;
   defaultApp: string;
+  /** Navitia token. Falls back to EXPO_PUBLIC_NAVITIA_TOKEN. */
+  apiKey?: string;
+  /** Minutes to arrive before the first course. */
+  arrivalMargin?: number;
 }
 
 /**
