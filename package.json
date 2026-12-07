@@ -8,6 +8,7 @@
     "ios": "expo run:ios",
     "ios:native:restore": "node scripts/ios-native-files.js restore",
     "ios:native:snapshot": "node scripts/ios-native-files.js snapshot",
+    "set-ai-key": "bash scripts/set-ai-key.sh",
     "web": "expo start --web",
     "test": "jest --watchAll",
     "lint": "eslint --fix",
