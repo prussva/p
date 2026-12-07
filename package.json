@@ -86,6 +86,7 @@
     "lucide-react-native": "^0.511.0",
     "patch-package": "^8.0.1",
     "posthog-react-native": "^4.63.2",
+    "qrcode": "^1.5.4",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-i18next": "^16.6.6",

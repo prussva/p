@@ -1,8 +1,15 @@
 import SwiftUI
 
-private let courseOrder: [(key: String, title: String)] = [
-    ("entry", "Entrée"), ("main", "Plat principal"), ("side", "Accompagnement"),
-    ("cheese", "Fromage"), ("dessert", "Dessert"), ("drink", "Boisson"),
+private struct MealPart: Identifiable {
+    let key: String
+    let title: String
+    var id: String { key }
+}
+
+private let courseOrder: [MealPart] = [
+    MealPart(key: "entry", title: "Entrée"), MealPart(key: "main", title: "Plat principal"),
+    MealPart(key: "side", title: "Accompagnement"), MealPart(key: "cheese", title: "Fromage"),
+    MealPart(key: "dessert", title: "Dessert"), MealPart(key: "drink", title: "Boisson"),
 ]
 private let allergenColor = Color(hex: "E8901C")
 
@@ -13,7 +20,7 @@ struct MealSections: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.sn(16, .bold)).padding(.leading, 4)
-            ForEach(courseOrder, id: \.key) { c in
+            ForEach(courseOrder) { c in
                 if let foods = meal[c.key], !foods.isEmpty {
                     SectionHeader(c.title)
                     VStack(alignment: .leading, spacing: 0) {

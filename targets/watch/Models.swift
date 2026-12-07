@@ -80,6 +80,14 @@ struct WCard: Codable, Equatable, Identifiable {
     var currency: String
     var lunchRemaining: Double
     var qr: String?
+    var qrMatrix: WQRMatrix?
+}
+
+/// QR code modules computed on the iPhone (watchOS has no CoreImage).
+struct WQRMatrix: Codable, Equatable {
+    var size: Int
+    /// size × size characters, "1" = dark module, row by row.
+    var bits: String
 }
 
 struct WLine: Codable, Equatable, Hashable {

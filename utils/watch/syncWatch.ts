@@ -9,6 +9,19 @@ import { error, warn } from "@/utils/logger/logger";
 import { sendToWatch, watchIsSupported } from "@/modules/papillon-watch";
 import { useAccountStore } from "@/stores/account";
 import { findManualRefs, formatRef } from "@/utils/manuals/refs";
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const QRCode: { create: (text: string, o: { errorCorrectionLevel: string }) => { modules: { size: number; data: ArrayLike<number> } } } = require("qrcode");
+
+/** watchOS has no CoreImage QR generator: send the matrix ("0"/"1", row by row). */
+const qrMatrix = (text?: string) => {
+  if (!text) { return undefined; }
+  try {
+    const { size, data } = QRCode.create(text, { errorCorrectionLevel: "M" }).modules;
+    return { size, bits: Array.from(data, v => (v ? "1" : "0")).join("") };
+  } catch {
+    return undefined;
+  }
+};
 import { formatDistance, formatMinutes, getTransitProvider, isCurrentLocation, planSchoolTrip } from "@/utils/transit/plan";
 
 /**
@@ -27,7 +40,7 @@ export interface WatchSnapshot {
     recent: { id: string; subject: string; emoji: string; color: string; title: string; value?: number; outOf: number; date: number }[];
   };
   menu: { date: number; lunch?: WatchMeal; dinner?: WatchMeal }[];
-  cards: { id: string; label: string; amount: number; currency: string; lunchRemaining: number; qr?: string }[];
+  cards: { id: string; label: string; amount: number; currency: string; lunchRemaining: number; qr?: string; qrMatrix?: { size: number; bits: string } }[];
   transit?: WatchTrip;
 }
 export interface WatchLine { code: string; color: string; textColor: string; mode: string }
@@ -138,14 +151,18 @@ export async function syncWatch(force = false): Promise<void> {
     return Object.keys(out).length ? out : undefined;
   };
 
-  const cards: WatchSnapshot["cards"] = await Promise.all(balances.map(async b => ({
-    id: b.createdByAccount + b.label,
-    label: b.label,
-    amount: b.amount,
-    currency: b.currency,
-    lunchRemaining: b.lunchRemaining,
-    qr: await guard("qr", async () => (await manager.getCanteenQRCodes(b.createdByAccount)).data, undefined),
-  })));
+  const cards: WatchSnapshot["cards"] = await Promise.all(balances.map(async b => {
+    const qr = await guard("qr", async () => (await manager.getCanteenQRCodes(b.createdByAccount)).data, undefined);
+    return {
+      id: b.createdByAccount + b.label,
+      label: b.label,
+      amount: b.amount,
+      currency: b.currency,
+      lunchRemaining: b.lunchRemaining,
+      qr,
+      qrMatrix: qrMatrix(qr),
+    };
+  }));
 
   const transit = await guard("transit", () => nextTrip(timetable.flatMap(day => day.courses)), undefined);
 

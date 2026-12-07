@@ -1,13 +1,21 @@
 import SwiftUI
-import CoreImage.CIFilterBuiltins
 
-func qrImage(_ text: String) -> Image? {
-    let f = CIFilter.qrCodeGenerator()
-    f.message = Data(text.utf8)
-    f.correctionLevel = "M"
-    guard let out = f.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)),
-          let cg = CIContext().createCGImage(out, from: out.extent) else { return nil }
-    return Image(decorative: cg, scale: 1)
+/// Draws a QR code from the module matrix sent by the iPhone.
+struct QRMatrixView: View {
+    let matrix: WQRMatrix
+    var body: some View {
+        Canvas { context, size in
+            let n = matrix.size
+            guard n > 0, matrix.bits.count == n * n else { return }
+            let cell = min(size.width, size.height) / CGFloat(n)
+            var path = Path()
+            for (i, bit) in matrix.bits.enumerated() where bit == "1" {
+                path.addRect(CGRect(x: CGFloat(i % n) * cell, y: CGFloat(i / n) * cell, width: cell, height: cell))
+            }
+            context.fill(path, with: .color(.black))
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
 }
 
 struct CardDetailView: View {
@@ -15,8 +23,8 @@ struct CardDetailView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 8) {
-                if let qr = card.qr, let img = qrImage(qr) {
-                    img.resizable().interpolation(.none).scaledToFit()
+                if let matrix = card.qrMatrix {
+                    QRMatrixView(matrix: matrix)
                         .padding(8).background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                 }
                 Text(card.label).font(.sn(14, .semibold)).foregroundStyle(.secondary)
