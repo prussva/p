@@ -5,18 +5,28 @@
 
 ## 0. Где остановились (7 декабря 2026, вечер) — начни отсюда
 
-- Проект лежит у пользователя на Mac в `~/Downloads/p`. Это распакованный архив, **не git-клон**.
+- Проект у пользователя на Mac: `~/Downloads/p` (распакованный архив, **не git-клон**).
   Свежий код: GitHub `prussva/p`, ветка `claude/papillon-ios-watchos-app-2oowzs`.
-- Ключ Cerebras уже сохранён в `~/Downloads/p/.env.local` через `npm run set-ai-key`. Не трогай и не показывай его.
-- **Сейчас всё блокирует заполненный диск**: `npm install` падает с `ENOSPC: no space left on device`.
-  1. Сначала освободи место:
-     - покажи, что занимает больше всего: `df -h /`, затем `du -sh ~/* ~/Library/* 2>/dev/null | sort -h | tail -20`;
-     - удали кэши (`~/.npm/_cacache`, `~/Library/Caches/*`, `brew cleanup -s`);
-     - пользователь хочет удалить игру **War Thunder** (Steam или `/Applications`, плюс `~/Library/Application Support/WarThunder`, `~/Library/Application Support/Gaijin`);
-     - важно: в zsh шаблон без совпадений останавливает всю команду, поэтому сначала `setopt nullglob`;
-     - перед удалением чего-то кроме кэшей и игры спроси пользователя.
-  2. Для Xcode нужно примерно 30–40 ГБ свободно. Проверь, установлен ли он (`xcode-select -p`, `ls /Applications | grep -i xcode`).
-  3. Потом выполни сборку (раздел 5), читай ошибки сам и чини.
+- В `.env.local` уже есть `EXPO_PUBLIC_CEREBRAS_KEY` — не трогай и не показывай.
+- Диск чистили, CocoaPods установлен, `npm install` прошёл, сборка дошла до подписи.
+- Последняя ошибка: `No profiles for 'xyz.getpapillon.ios'` — подпись шла командой Papillon `7RXNP6V83P`.
+  **Исправлено в коде**:
+  - ID приложения и App Groups теперь в `app.ids.js` (env `EXPO_PUBLIC_APP_ID`);
+  - команда берётся из env `APPLE_TEAM_ID`;
+  - `npm run setup-apple` сам находит команду в связке ключей и пишет обе переменные в `.env.local`.
+- Часы и компликации теперь создаются автоматически при prebuild (`@bacons/apple-targets`, папка `targets/`), без ручных кликов в Xcode.
+  Проверено здесь: prebuild создаёт таргеты PapillonWatch и PapillonWatchWidgets с правильными ID, командой и группами.
+  Swift ещё ни разу не компилировался.
+- Следующие шаги на Mac:
+  ```bash
+  npm install --legacy-peer-deps
+  npm run setup-apple    # если «Aucun compte Apple» — войти в Xcode › Réglages › Comptes и создать сертификат Apple Development
+  npx expo prebuild --platform ios --clean
+  npx expo run:ios --device
+  ```
+  Затем `xed ios` → схема PapillonWatch → часы → Run.
+- Возможная проблема: бесплатный Apple ID (Personal Team) может не поддерживать App Groups.
+  Тогда Xcode напишет об этом при подписи; варианты — платный Developer Program или убрать группы для личной сборки.
 - Пользователю неудобно копировать вывод терминала: запускай команды и смотри вывод сам.
 
 ## 1. Что это
@@ -71,9 +81,9 @@
 | Регистрация экранов | `components/RootNavigator.tsx` |
 | Тексты | `locales/fr.json`, `locales/en.json` (ключи `Manuals_*`, `Manuals_Ai_*`, `Settings_Transport_*`) |
 | Мост телефон → часы | `modules/papillon-watch` (Expo-модуль, WatchConnectivity), `utils/watch/syncWatch.ts` (собирает JSON-снимок: расписание, домашка, оценки, меню, карты столовой, транспорт) |
-| Приложение для часов | `watch/PapillonWatch/` (`Models.swift`, `WatchStore.swift`, `SharedSnapshot.swift`, `Theme.swift`, `Views/*`) |
-| Компликации | `watch/PapillonWatchWidgets/PapillonWatchWidgets.swift` |
-| Инструкция по часам | `watch/README.md` |
+| Приложение для часов | `targets/watch/` (`Models.swift`, `WatchStore.swift`, `SharedSnapshot.swift`, `Theme.swift`, `Views/*`) |
+| Компликации | `targets/watch-widget/PapillonWatchWidgets.swift` |
+| Инструкция по часам | `targets/README.md` |
 | Скрипт ключа | `scripts/set-ai-key.sh` → `npm run set-ai-key` |
 | Старый прототип (не используется) | `Morpho/` — пользователь отверг этот дизайн, не опирайся на него |
 
@@ -108,7 +118,7 @@ npx expo run:ios --device  # выбрать iPhone
 - iPhone: включить «Режим разработчика» (Настройки → Конфиденциальность и безопасность), после первой установки доверить разработчику (Настройки → Основные → VPN и управление устройством).
 - react-native-maps на iOS использует Apple Maps, ключ не нужен.
 - ML Kit нужна нативная сборка (`prebuild`), в Expo Go не работает.
-- Часы и компликации добавляются в Xcode вручную по `watch/README.md`: таргет watchOS App, Widget Extension, App Group `group.xyz.getpapillon.ios.watch` у обоих таргетов.
+- Часы и компликации генерируются при `npx expo prebuild` из `targets/` (`@bacons/apple-targets`), см. `targets/README.md`. Не запускай prebuild без `.env.local` с `APPLE_TEAM_ID` и `EXPO_PUBLIC_APP_ID` — иначе подпись снова пойдёт командой Papillon.
 
 Ничего из этого ещё ни разу не собиралось: в облачной сессии не было Xcode.
 - Проверено только: синтаксис TypeScript, парсеры (`findManualRefs`, Navitia `parseJourneys`), сборка запроса к ИИ на поддельном `fetch`.

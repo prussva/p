@@ -1,10 +1,11 @@
 import type { PapillonIntentsConfig } from "papillon-intents";
+import AppIds from "./app.ids.js";
 import { entities } from "./intents/entities";
 import { intents } from "./intents/intents";
 
 const config: PapillonIntentsConfig = {
   settings: {
-    appGroup: "group.xyz.getpapillon.ios",
+    appGroup: AppIds.IOS_GROUP,
     defaultTimeoutMs: 25000,
     logLevel: "warn",
     backgroundLaunch: true,

@@ -9,6 +9,8 @@
     "ios:native:restore": "node scripts/ios-native-files.js restore",
     "ios:native:snapshot": "node scripts/ios-native-files.js snapshot",
     "set-ai-key": "bash scripts/set-ai-key.sh",
+    "setup-apple": "bash scripts/setup-apple.sh",
+    "watch:sync": "cp targets/watch/Models.swift targets/watch/Theme.swift targets/watch/SharedSnapshot.swift targets/watch-widget/ && sed -i '' '1s;^;// Copy of targets/watch/: keep both in sync (npm run watch:sync).\\n;' targets/watch-widget/Models.swift targets/watch-widget/Theme.swift targets/watch-widget/SharedSnapshot.swift",
     "web": "expo start --web",
     "test": "jest --watchAll",
     "lint": "eslint --fix",
@@ -21,6 +23,7 @@
   },
   "dependencies": {
     "@aramir/react-native-barcode": "^1.0.2",
+    "@bacons/apple-targets": "^5.0.0",
     "@blockshub/blockscho": "^0.1.0",
     "@blockshub/blocksdirecte": "^0.0.10-alpha",
     "@blockshub/blocksrd": "^0.1.0",

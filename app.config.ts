@@ -1,4 +1,5 @@
 import PackageJSON from "./package.json" with { type: "json" };
+import AppIds from "./app.ids.js";
 
 // versionCode: seconds since 2020-01-01 UTC — unique, strictly increasing, well under the 2.1e9 cap
 const androidVersionCode = Math.floor(Date.now() / 1000) - 1577836800;
@@ -14,16 +15,18 @@ export default {
     platforms: ["ios", "android"],
     userInterfaceStyle: "automatic",
     ios: {
-      appleTeamId: "7RXNP6V83P",
+      // Your own Apple team (Xcode › Settings › Accounts). Papillon's team only signs official builds.
+      appleTeamId: process.env.APPLE_TEAM_ID || undefined,
       appStoreUrl:
         "https://apps.apple.com/us/app/papillon-lappli-scolaire/id6477761165",
-      bundleIdentifier: "xyz.getpapillon.ios",
-      associatedDomains: ["applinks:getpapillon.xyz"],
+      bundleIdentifier: AppIds.BUNDLE_ID,
+      // Universal links only work for the official app (and need a paid Apple team).
+      associatedDomains: AppIds.IS_OFFICIAL ? ["applinks:getpapillon.xyz"] : [],
       icon: "./assets/app.icon",
       minimumOSVersion: "17.6",
       deploymentTarget: "17.6",
       infoPlist: {
-        AppGroupIdentifier: "group.xyz.getpapillon",
+        AppGroupIdentifier: AppIds.APP_GROUP,
         CFBundleURLTypes: [
           {
             CFBundleURLSchemes: ["papillon", "izly", "skoapp-prod"],
@@ -75,8 +78,8 @@ export default {
       },
       entitlements: {
         "com.apple.security.application-groups": [
-          "group.xyz.getpapillon",
-          "group.xyz.getpapillon.ios",
+          AppIds.APP_GROUP,
+          AppIds.IOS_GROUP,
         ],
       },
       supportsTablet: true,
@@ -169,9 +172,14 @@ export default {
           },
         },
       ],
-      "@getpapillon/papillonkit",
+      [
+        "@getpapillon/papillonkit",
+        { storageAppGroup: AppIds.APP_GROUP, databaseAppGroup: AppIds.IOS_GROUP },
+      ],
       "./plugins/with-ios-native-files",
       "./plugins/with-android-gradle-properties-newline",
+      // Apple Watch app + complications from targets/ (generated on prebuild).
+      "@bacons/apple-targets",
     ],
     experiments: {
       typedRoutes: true,

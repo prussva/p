@@ -25,8 +25,9 @@ import { Balance } from './models/Balance';
 import CanteenHistoryItem from './models/CanteenHistory';
 import Kid from './models/Kid';
 import { mySchema } from './schema';
+import AppIds from '@/app.ids';
 
-const appGroupId = 'group.xyz.getpapillon.ios';
+const appGroupId = AppIds.IOS_GROUP;
 const databaseFilename = 'watermelon.db';
 
 function resolveSharedDbName(): string | undefined {

@@ -3,8 +3,10 @@ import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { createMMKV, MMKV } from "react-native-mmkv";
 
+import AppIds from "@/app.ids";
+
 // Must match react-native-mmkv's iOS root (AppGroupIdentifier in Info.plist)
-const APP_GROUP_ID = "group.xyz.getpapillon";
+const APP_GROUP_ID = AppIds.APP_GROUP;
 
 const SECURE_STORE_OPTIONS: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK,
