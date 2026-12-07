@@ -1,0 +1,167 @@
+import { Papicons } from "@getpapillon/papicons";
+import { useTheme } from "expo-router/react-navigation";
+import { t } from "i18next";
+import React, { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Modal, TextInput, View } from "react-native";
+
+import ChipButton from "@/ui/components/ChipButton";
+import Typography from "@/ui/components/Typography";
+import List from "@/ui/new/List";
+import { askHomeworkHelp, getAiKey, getAiModel, HelpRequest, setAiKey, setAiModel } from "@/utils/ai/assistant";
+
+interface Props {
+  visible: boolean;
+  request: Omit<HelpRequest, "statement"> & { statement?: string };
+  onClose: () => void;
+  /** Puts the explanation into the student's answer. */
+  onUse: (text: string) => void;
+}
+
+/** "Aide": the exercise goes to the student's own AI key, the explanation comes back. */
+export const AiHelpSheet = ({ visible, request, onClose, onUse }: Props) => {
+  const { colors } = useTheme();
+  const [statement, setStatement] = useState(request.statement ?? "");
+  const [answer, setAnswer] = useState("");
+  const [error, setError] = useState<string>();
+  const [loading, setLoading] = useState(false);
+  const [hasKey, setHasKey] = useState(true);
+  const [keyDraft, setKeyDraft] = useState("");
+  const [model, setModel] = useState("");
+  const abort = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (!visible) { abort.current?.abort(); return; }
+    setStatement(request.statement ?? "");
+    setAnswer("");
+    setError(undefined);
+    void getAiKey().then(k => setHasKey(!!k));
+    void getAiModel().then(setModel);
+  }, [visible]);
+
+  const ask = async () => {
+    if (!statement.trim()) { return; }
+    abort.current?.abort();
+    abort.current = new AbortController();
+    setLoading(true);
+    setError(undefined);
+    try {
+      setAnswer(await askHomeworkHelp({ ...request, statement }, abort.current.signal));
+    } catch (e) {
+      if ((e as Error).name === "AbortError") { return; }
+      const m = (e as Error).message;
+      setError(m.startsWith("Manuals_Ai_") ? m : "Manuals_Ai_Error_Network");
+      if (["Manuals_Ai_Error_No_Key", "Manuals_Ai_Error_Bad_Key", "Manuals_Ai_Error_Model"].includes(m)) { setHasKey(false); }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const saveKey = async () => {
+    // An empty field keeps the key already saved (e.g. when only the model changes).
+    if (keyDraft.trim()) { await setAiKey(keyDraft); }
+    await setAiModel(model);
+    setKeyDraft("");
+    setHasKey(!!(await getAiKey()));
+    setError(undefined);
+  };
+
+  const input = { color: colors.text, fontSize: 17, fontFamily: "medium", paddingVertical: 4 } as const;
+
+  return (
+    <Modal visible={visible} presentationStyle="pageSheet" animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: colors.overground }}>
+        <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", padding: 16 }}>
+          <ChipButton single icon="cross" onPress={onClose} />
+          <Typography variant="title">{t("Manuals_Ai_Title")}</Typography>
+          <View style={{ width: 44 }} />
+        </View>
+
+        <List style={{ flex: 1 }} safeHorizontalPadding={16} contentContainerStyle={{ paddingBottom: 40 }}>
+          {!hasKey ? (
+            <List.Section id="ai-key">
+              <List.SectionTitle>
+                <Typography variant="body1" weight="semibold" color="textSecondary">{t("Manuals_Ai_Key_Title")}</Typography>
+              </List.SectionTitle>
+              <List.Item>
+                <TextInput style={input} value={keyDraft} onChangeText={setKeyDraft} placeholder="csk-…" placeholderTextColor={colors.text + "60"} autoCapitalize="none" autoCorrect={false} secureTextEntry />
+              </List.Item>
+              <List.Item>
+                <TextInput style={input} value={model} onChangeText={setModel} placeholder={t("Manuals_Ai_Model")} placeholderTextColor={colors.text + "60"} autoCapitalize="none" autoCorrect={false} />
+              </List.Item>
+              <List.Item onPress={() => void saveKey()}>
+                <Typography variant="title" color={colors.primary}>{t("Manuals_Ai_Key_Save")}</Typography>
+              </List.Item>
+            </List.Section>
+          ) : null}
+          {!hasKey ? (
+            <List.View id="ai-key-note" style={{ marginBottom: 12 }}>
+              <Typography variant="caption" color="secondary">{t("Manuals_Ai_Key_Description")}</Typography>
+            </List.View>
+          ) : null}
+
+          <List.Section id="ai-statement">
+            <List.SectionTitle>
+              <Typography variant="body1" weight="semibold" color="textSecondary">{t("Manuals_Ai_Statement")}</Typography>
+            </List.SectionTitle>
+            <List.Item>
+              <TextInput
+                style={[input, { minHeight: 120, textAlignVertical: "top" }]}
+                value={statement}
+                onChangeText={setStatement}
+                multiline
+                placeholder={t("Manuals_Ai_Statement_Placeholder")}
+                placeholderTextColor={colors.text + "60"}
+              />
+            </List.Item>
+            <List.Item onPress={hasKey && !loading ? () => void ask() : undefined}>
+              <List.Leading>
+                {loading ? <ActivityIndicator /> : <Papicons name="Sparkles" size={24} color={hasKey ? colors.primary : colors.text + "40"} />}
+              </List.Leading>
+              <Typography variant="title" color={hasKey ? colors.primary : colors.text + "60"}>
+                {loading ? t("Manuals_Ai_Thinking") : t("Manuals_Ai_Ask")}
+              </Typography>
+            </List.Item>
+          </List.Section>
+
+          {error ? (
+            <List.View id="ai-error" style={{ marginVertical: 8 }}>
+              <Typography variant="title" color="#D93A3A">{t(`${error}_Title`)}</Typography>
+              <Typography variant="body2" color="secondary">{t(`${error}_Description`)}</Typography>
+            </List.View>
+          ) : null}
+
+          {answer ? (
+            <List.Section id="ai-answer">
+              <List.SectionTitle>
+                <Papicons name="Sparkles" size={20} color={colors.text + "80"} />
+                <Typography variant="body1" weight="semibold" color="textSecondary">{t("Manuals_Ai_Answer")}</Typography>
+              </List.SectionTitle>
+              <List.Item>
+                <Typography variant="body1" style={{ lineHeight: 22 }} selectable>{answer}</Typography>
+              </List.Item>
+              <List.Item onPress={() => { onUse(answer); onClose(); }}>
+                <List.Leading><Papicons name="Copy" size={24} color={colors.primary} /></List.Leading>
+                <Typography variant="title" color={colors.primary}>{t("Manuals_Ai_Use")}</Typography>
+              </List.Item>
+            </List.Section>
+          ) : null}
+
+          {hasKey ? (
+            <List.Section id="ai-settings">
+              <List.Item onPress={() => setHasKey(false)}>
+                <List.Leading><Papicons name="Gears" size={24} color={colors.text + "80"} /></List.Leading>
+                <Typography variant="title" color="secondary">{t("Manuals_Ai_Settings")}</Typography>
+              </List.Item>
+            </List.Section>
+          ) : null}
+
+          <List.View id="ai-note" style={{ marginTop: 10 }}>
+            <Typography variant="caption" color="secondary">{t("Manuals_Ai_Note")}</Typography>
+          </List.View>
+        </List>
+      </View>
+    </Modal>
+  );
+};
+
+export default AiHelpSheet;

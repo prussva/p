@@ -7,6 +7,7 @@ import React, { useMemo, useState } from "react";
 import { Alert, Modal, Platform, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import AiHelpSheet from "@/components/manuals/AiHelpSheet";
 import ManualCover from "@/components/manuals/ManualCover";
 import { getWeekNumberFromDate, useHomeworkForWeeks } from "@/database/useHomework";
 import { ManualAnswer, useManualsStore } from "@/stores/manuals";
@@ -19,16 +20,18 @@ import Typography from "@/ui/components/Typography";
 import List from "@/ui/new/List";
 import { findManualRefs, formatRef, ManualRef, subjectMatches } from "@/utils/manuals/refs";
 
-type Draft = { id?: string; page: string; exercise: string; text: string };
+type Draft = { id?: string; page: string; exercise: string; text: string; homework?: string };
 
-const AnswerSheet = ({ draft, onChange, onClose, onSave, onDelete }: {
+const AnswerSheet = ({ draft, manual, onChange, onClose, onSave, onDelete }: {
   draft: Draft | null;
+  manual: { title: string; subject: string; level: string };
   onChange: (d: Draft) => void;
   onClose: () => void;
   onSave: () => void;
   onDelete?: () => void;
 }) => {
   const { colors } = useTheme();
+  const [helpOpen, setHelpOpen] = useState(false);
   if (!draft) { return null; }
   const input = { color: colors.text, fontSize: 17, fontFamily: "medium", paddingVertical: 4 } as const;
   return (
@@ -48,6 +51,13 @@ const AnswerSheet = ({ draft, onChange, onClose, onSave, onDelete }: {
             <List.Item>
               <List.Leading><Icon><Papicons name="Tag" /></Icon></List.Leading>
               <TextInput style={input} value={draft.exercise} onChangeText={exercise => onChange({ ...draft, exercise })} placeholder={t("Manuals_Field_Exercise")} placeholderTextColor={colors.text + "60"} />
+            </List.Item>
+          </List.Section>
+          <List.Section>
+            <List.Item onPress={() => setHelpOpen(true)}>
+              <List.Leading><Papicons name="Sparkles" size={24} color={colors.primary} /></List.Leading>
+              <Typography variant="title" color={colors.primary}>{t("Manuals_Ai_Button")}</Typography>
+              <Typography variant="body2" color="secondary">{t("Manuals_Ai_Button_Description")}</Typography>
             </List.Item>
           </List.Section>
           <List.Section>
@@ -72,6 +82,20 @@ const AnswerSheet = ({ draft, onChange, onClose, onSave, onDelete }: {
             </List.Section>
           ) : null}
         </List>
+        <AiHelpSheet
+          visible={helpOpen}
+          request={{
+            subject: manual.subject,
+            level: manual.level,
+            manual: manual.title,
+            page: Number(draft.page) || undefined,
+            exercise: draft.exercise.trim() || undefined,
+            statement: draft.homework,
+            attempt: draft.text,
+          }}
+          onClose={() => setHelpOpen(false)}
+          onUse={text => onChange({ ...draft, text: draft.text.trim() ? `${draft.text.trim()}\n\n${text}` : text })}
+        />
       </View>
     </Modal>
   );
@@ -112,10 +136,12 @@ const ManualView = () => {
   if (!manual) { return null; }
 
   const answered = (ref: ManualRef) => answers.some(a => a.page === ref.page && (!ref.exercises || a.exercise === ref.exercises));
-  const open = (a?: ManualAnswer, ref?: ManualRef) =>
+  const open = (a?: ManualAnswer, ref?: ManualRef, homework?: string) => {
+    const hint = homework?.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
     setDraft(a
-      ? { id: a.id, page: String(a.page), exercise: a.exercise ?? "", text: a.text }
-      : { page: ref ? String(ref.page) : "", exercise: ref?.exercises ?? "", text: "" });
+      ? { id: a.id, page: String(a.page), exercise: a.exercise ?? "", text: a.text, homework: hint }
+      : { page: ref ? String(ref.page) : "", exercise: ref?.exercises ?? "", text: "", homework: hint });
+  };
 
   const save = () => {
     if (!draft || !id) { return; }
@@ -169,7 +195,7 @@ const ManualView = () => {
             </List.Item>
           ) : null}
           {todo.map(({ ref, homework }, i) => (
-            <List.Item key={`${homework.id}-${i}`} onPress={() => open(answers.find(a => a.page === ref.page && a.exercise === ref.exercises), ref)}>
+            <List.Item key={`${homework.id}-${i}`} onPress={() => open(answers.find(a => a.page === ref.page && a.exercise === ref.exercises), ref, homework.content)}>
               <List.Leading>
                 <Papicons name={answered(ref) ? "CheckCircle" : "PenAlt"} size={24} color={answered(ref) ? colors.primary : colors.text + "80"} />
               </List.Leading>
@@ -220,6 +246,7 @@ const ManualView = () => {
 
       <AnswerSheet
         draft={draft}
+        manual={manual}
         onChange={setDraft}
         onClose={() => setDraft(null)}
         onSave={save}
