@@ -17,6 +17,10 @@ export function getSubjectEmoji(subject: string): string {
   const foundFormat = getSubjectFormat(subject);
 
   const emoji = foundFormat?.emoji || "🤓";
-  useAccountStore.getState().setSubjectEmoji(cleanedName, emoji);
+  // Deferred like colors.ts / name.ts: this runs during render, and writing
+  // to the store there triggers "Cannot update a component while rendering".
+  setTimeout(() => {
+    useAccountStore.getState().setSubjectEmoji(cleanedName, emoji);
+  }, 0);
   return emoji;
 }
