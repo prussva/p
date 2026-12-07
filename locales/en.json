@@ -695,7 +695,7 @@
   "Manuals_Ai_Button_Description": "Understand the exercise and the method",
   "Manuals_Ai_Title": "Help",
   "Manuals_Ai_Statement": "Exercise",
-  "Manuals_Ai_Statement_Placeholder": "Copy the instructions (and the text if needed)",
+  "Manuals_Ai_Statement_Placeholder": "Scan the page or copy the instructions (and the text if needed)",
   "Manuals_Ai_Ask": "Explain",
   "Manuals_Ai_Thinking": "Thinking…",
   "Manuals_Ai_Answer": "Explanation",
@@ -715,5 +715,14 @@
   "Manuals_Ai_Error_Rate_Description": "Wait a moment before trying again.",
   "Manuals_Ai_Error_Network_Title": "Can't connect",
   "Manuals_Ai_Error_Network_Description": "Check your internet connection and try again.",
-  "Manuals_Ai_Settings": "Key and model"
+  "Manuals_Ai_Settings": "Key and model",
+  "Manuals_Ai_Mode_Answer": "Answers",
+  "Manuals_Ai_Mode_Explain": "Explanation",
+  "Manuals_Ai_Ask_Answer": "Answer",
+  "Manuals_Ai_Answers": "Answers",
+  "Manuals_Ai_Scan": "Scan the page",
+  "Manuals_Ai_Scan_Description": "Take a photo of your textbook, the text is read on your phone",
+  "Manuals_Ai_Scan_Library": "Choose a photo",
+  "Manuals_Ai_Error_Scan_Title": "Couldn't read the page",
+  "Manuals_Ai_Error_Scan_Description": "Take the photo again, flat and with more light."
 }

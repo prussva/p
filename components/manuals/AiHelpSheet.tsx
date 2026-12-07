@@ -1,13 +1,58 @@
 import { Papicons } from "@getpapillon/papicons";
+import TextRecognition, { TextRecognitionScript } from "@react-native-ml-kit/text-recognition";
+import * as ImagePicker from "expo-image-picker";
 import { useTheme } from "expo-router/react-navigation";
 import { t } from "i18next";
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Modal, TextInput, View } from "react-native";
+import { ActivityIndicator, Modal, TextInput, TouchableOpacity, View } from "react-native";
 
 import ChipButton from "@/ui/components/ChipButton";
 import Typography from "@/ui/components/Typography";
 import List from "@/ui/new/List";
-import { askHomeworkHelp, getAiKey, getAiModel, HelpRequest, setAiKey, setAiModel } from "@/utils/ai/assistant";
+import { askHomeworkHelp, getAiKey, getAiModel, HelpMode, HelpRequest, setAiKey, setAiModel } from "@/utils/ai/assistant";
+
+/** Reads the text of a photographed page on the device (ML Kit), nothing is uploaded. */
+const scanPage = async (source: "camera" | "library"): Promise<string | null> => {
+  if (source === "camera") {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) { return null; }
+  }
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], quality: 1, allowsEditing: true };
+  const result = source === "camera"
+    ? await ImagePicker.launchCameraAsync(options)
+    : await ImagePicker.launchImageLibraryAsync(options);
+  if (result.canceled || !result.assets[0]) { return null; }
+  const { text } = await TextRecognition.recognize(result.assets[0].uri, TextRecognitionScript.LATIN);
+  // ML Kit breaks lines at the page width: rejoin sentences, keep paragraphs.
+  return text.replace(/-\n(?=\p{Ll})/gu, "").replace(/([^\n.!?:»])\n(?=\p{Ll})/gu, "$1 ").trim();
+};
+
+const ModeChips = ({ mode, onSelect }: { mode: HelpMode; onSelect: (m: HelpMode) => void }) => {
+  const { colors, dark } = useTheme();
+  return (
+    <View style={{ flexDirection: "row", gap: 6, justifyContent: "center", paddingBottom: 12 }}>
+      {(["answer", "explain"] as const).map(m => {
+        const on = m === mode;
+        return (
+          <TouchableOpacity
+            key={m}
+            onPress={() => onSelect(m)}
+            style={{
+              paddingHorizontal: 14,
+              paddingVertical: 7,
+              borderRadius: 100,
+              backgroundColor: on ? colors.primary : dark ? "rgba(118,118,128,0.24)" : "rgba(118,118,128,0.12)",
+            }}
+          >
+            <Typography variant="body2" weight={on ? "bold" : "medium"} color={on ? "#FFFFFF" : colors.text}>
+              {t(m === "answer" ? "Manuals_Ai_Mode_Answer" : "Manuals_Ai_Mode_Explain")}
+            </Typography>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+};
 
 interface Props {
   visible: boolean;
@@ -27,6 +72,8 @@ export const AiHelpSheet = ({ visible, request, onClose, onUse }: Props) => {
   const [hasKey, setHasKey] = useState(true);
   const [keyDraft, setKeyDraft] = useState("");
   const [model, setModel] = useState("");
+  const [mode, setMode] = useState<HelpMode>("answer");
+  const [scanning, setScanning] = useState(false);
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -45,7 +92,7 @@ export const AiHelpSheet = ({ visible, request, onClose, onUse }: Props) => {
     setLoading(true);
     setError(undefined);
     try {
-      setAnswer(await askHomeworkHelp({ ...request, statement }, abort.current.signal));
+      setAnswer(await askHomeworkHelp({ ...request, statement, mode }, abort.current.signal));
     } catch (e) {
       if ((e as Error).name === "AbortError") { return; }
       const m = (e as Error).message;
@@ -53,6 +100,19 @@ export const AiHelpSheet = ({ visible, request, onClose, onUse }: Props) => {
       if (["Manuals_Ai_Error_No_Key", "Manuals_Ai_Error_Bad_Key", "Manuals_Ai_Error_Model"].includes(m)) { setHasKey(false); }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const scan = async (source: "camera" | "library") => {
+    setScanning(true);
+    setError(undefined);
+    try {
+      const text = await scanPage(source);
+      if (text) { setStatement(s => (s.trim() ? `${s.trim()}\n\n${text}` : text)); }
+    } catch {
+      setError("Manuals_Ai_Error_Scan");
+    } finally {
+      setScanning(false);
     }
   };
 
@@ -75,6 +135,7 @@ export const AiHelpSheet = ({ visible, request, onClose, onUse }: Props) => {
           <Typography variant="title">{t("Manuals_Ai_Title")}</Typography>
           <View style={{ width: 44 }} />
         </View>
+        <ModeChips mode={mode} onSelect={m => { setMode(m); setAnswer(""); }} />
 
         <List style={{ flex: 1 }} safeHorizontalPadding={16} contentContainerStyle={{ paddingBottom: 40 }}>
           {!hasKey ? (
@@ -113,12 +174,23 @@ export const AiHelpSheet = ({ visible, request, onClose, onUse }: Props) => {
                 placeholderTextColor={colors.text + "60"}
               />
             </List.Item>
+            <List.Item onPress={scanning ? undefined : () => void scan("camera")}>
+              <List.Leading>
+                {scanning ? <ActivityIndicator /> : <Papicons name="Camera" size={24} color={colors.text + "80"} />}
+              </List.Leading>
+              <Typography variant="title">{t("Manuals_Ai_Scan")}</Typography>
+              <Typography variant="body2" color="secondary">{t("Manuals_Ai_Scan_Description")}</Typography>
+            </List.Item>
+            <List.Item onPress={scanning ? undefined : () => void scan("library")}>
+              <List.Leading><Papicons name="Gallery" size={24} color={colors.text + "80"} /></List.Leading>
+              <Typography variant="title">{t("Manuals_Ai_Scan_Library")}</Typography>
+            </List.Item>
             <List.Item onPress={hasKey && !loading ? () => void ask() : undefined}>
               <List.Leading>
                 {loading ? <ActivityIndicator /> : <Papicons name="Sparkles" size={24} color={hasKey ? colors.primary : colors.text + "40"} />}
               </List.Leading>
               <Typography variant="title" color={hasKey ? colors.primary : colors.text + "60"}>
-                {loading ? t("Manuals_Ai_Thinking") : t("Manuals_Ai_Ask")}
+                {loading ? t("Manuals_Ai_Thinking") : t(mode === "answer" ? "Manuals_Ai_Ask_Answer" : "Manuals_Ai_Ask")}
               </Typography>
             </List.Item>
           </List.Section>
@@ -134,7 +206,7 @@ export const AiHelpSheet = ({ visible, request, onClose, onUse }: Props) => {
             <List.Section id="ai-answer">
               <List.SectionTitle>
                 <Papicons name="Sparkles" size={20} color={colors.text + "80"} />
-                <Typography variant="body1" weight="semibold" color="textSecondary">{t("Manuals_Ai_Answer")}</Typography>
+                <Typography variant="body1" weight="semibold" color="textSecondary">{t(mode === "answer" ? "Manuals_Ai_Answers" : "Manuals_Ai_Answer")}</Typography>
               </List.SectionTitle>
               <List.Item>
                 <Typography variant="body1" style={{ lineHeight: 22 }} selectable>{answer}</Typography>

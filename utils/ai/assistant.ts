@@ -1,8 +1,10 @@
 import * as SecureStore from "expo-secure-store";
 
 /**
- * Homework help from an OpenAI-compatible chat API. Cerebras by default: the
- * student brings their own key, kept in the device keychain, never in the app.
+ * Homework help from an OpenAI-compatible chat API (Cerebras by default).
+ * The key comes from the keychain, else from EXPO_PUBLIC_CEREBRAS_KEY set in a
+ * local .env at build time (never committed). Anything bundled in an app can
+ * be extracted from it: only use a build-time key for a personal build.
  */
 const KEY_ITEM = "papillon.ai.key";
 const MODEL_ITEM = "papillon.ai.model";
@@ -10,14 +12,19 @@ const MODEL_ITEM = "papillon.ai.model";
 export const AI_BASE_URL = "https://api.cerebras.ai/v1";
 export const AI_DEFAULT_MODEL = "gpt-oss-120b";
 
-export const getAiKey = async () => (await SecureStore.getItemAsync(KEY_ITEM)) ?? "";
+export const BUILT_IN_AI_KEY = (process.env.EXPO_PUBLIC_CEREBRAS_KEY ?? "").trim();
+export const getAiKey = async () => (await SecureStore.getItemAsync(KEY_ITEM)) || BUILT_IN_AI_KEY;
 export const setAiKey = async (key: string) =>
   key.trim() ? SecureStore.setItemAsync(KEY_ITEM, key.trim()) : SecureStore.deleteItemAsync(KEY_ITEM);
 export const getAiModel = async () => (await SecureStore.getItemAsync(MODEL_ITEM)) || AI_DEFAULT_MODEL;
 export const setAiModel = async (model: string) =>
   model.trim() ? SecureStore.setItemAsync(MODEL_ITEM, model.trim()) : SecureStore.deleteItemAsync(MODEL_ITEM);
 
+export type HelpMode = "answer" | "explain";
+
 export interface HelpRequest {
+  /** "answer": write the answers; "explain": walk through the method. */
+  mode?: HelpMode;
   subject: string;
   level: string;
   manual: string;
@@ -29,7 +36,12 @@ export interface HelpRequest {
   attempt?: string;
 }
 
-const SYSTEM = `Tu es un professeur particulier bienveillant pour un élève de collège en France.
+const ANSWER = `Tu aides un élève de collège en France à faire un exercice de son manuel.
+Réponds en français. Donne directement les réponses, question par question, numérotées comme dans l'énoncé.
+Pour chaque réponse : une réponse rédigée au niveau de l'élève, puis une ligne « Pourquoi : » qui justifie en une phrase (citation du texte, règle de grammaire, calcul…).
+Si l'énoncé fait référence à un texte, une image ou un document que tu n'as pas, dis-le pour la question concernée au lieu d'inventer.`;
+
+const EXPLAIN = `Tu es un professeur particulier bienveillant pour un élève de collège en France.
 On te donne un exercice de manuel scolaire. Réponds en français, simplement, avec des phrases courtes.
 1. Explique en une ou deux phrases ce que l'exercice demande.
 2. Donne la méthode, étape par étape, en t'appuyant sur le texte ou la leçon.
@@ -57,7 +69,7 @@ export const askHomeworkHelp = async (req: HelpRequest, signal?: AbortSignal): P
       model,
       temperature: 0.4,
       max_tokens: 1200,
-      messages: [{ role: "system", content: SYSTEM }, { role: "user", content: user }],
+      messages: [{ role: "system", content: req.mode === "explain" ? EXPLAIN : ANSWER }, { role: "user", content: user }],
     }),
   });
 

@@ -694,7 +694,7 @@
   "Manuals_Ai_Button_Description": "Comprendre l'exercice et la méthode",
   "Manuals_Ai_Title": "Aide",
   "Manuals_Ai_Statement": "Énoncé de l'exercice",
-  "Manuals_Ai_Statement_Placeholder": "Recopie la consigne (et le texte si besoin)",
+  "Manuals_Ai_Statement_Placeholder": "Scanne la page ou recopie la consigne (et le texte si besoin)",
   "Manuals_Ai_Ask": "Expliquer",
   "Manuals_Ai_Thinking": "Réflexion…",
   "Manuals_Ai_Answer": "Explication",
@@ -714,5 +714,14 @@
   "Manuals_Ai_Error_Rate_Description": "Attends un peu avant de réessayer.",
   "Manuals_Ai_Error_Network_Title": "Connexion impossible",
   "Manuals_Ai_Error_Network_Description": "Vérifie ta connexion internet et réessaie.",
-  "Manuals_Ai_Settings": "Clé et modèle"
+  "Manuals_Ai_Settings": "Clé et modèle",
+  "Manuals_Ai_Mode_Answer": "Réponses",
+  "Manuals_Ai_Mode_Explain": "Explication",
+  "Manuals_Ai_Ask_Answer": "Répondre",
+  "Manuals_Ai_Answers": "Réponses",
+  "Manuals_Ai_Scan": "Scanner la page",
+  "Manuals_Ai_Scan_Description": "Prends ton manuel en photo, le texte est lu sur ton téléphone",
+  "Manuals_Ai_Scan_Library": "Choisir une photo",
+  "Manuals_Ai_Error_Scan_Title": "Lecture impossible",
+  "Manuals_Ai_Error_Scan_Description": "Reprends la photo bien à plat, avec plus de lumière."
 }
