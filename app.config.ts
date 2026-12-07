@@ -21,7 +21,7 @@ export default {
         "https://apps.apple.com/us/app/papillon-lappli-scolaire/id6477761165",
       bundleIdentifier: AppIds.BUNDLE_ID,
       // Universal links only work for the official app (and need a paid Apple team).
-      associatedDomains: AppIds.IS_OFFICIAL ? ["applinks:getpapillon.xyz"] : [],
+      associatedDomains: AppIds.IS_OFFICIAL ? ["applinks:getpapillon.xyz"] : undefined,
       icon: "./assets/app.icon",
       minimumOSVersion: "17.6",
       deploymentTarget: "17.6",
@@ -108,6 +108,8 @@ export default {
       favicon: "./assets/images/favicon.png",
     },
     plugins: [
+      // First on purpose: mods run last-registered first, so this one runs after the others.
+      "./plugins/with-personal-signing",
       "expo-router",
       "expo-status-bar",
       "expo-font",
