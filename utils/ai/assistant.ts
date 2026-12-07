@@ -20,10 +20,10 @@ export const getAiModel = async () => (await SecureStore.getItemAsync(MODEL_ITEM
 export const setAiModel = async (model: string) =>
   model.trim() ? SecureStore.setItemAsync(MODEL_ITEM, model.trim()) : SecureStore.deleteItemAsync(MODEL_ITEM);
 
-export type HelpMode = "answer" | "explain";
+export type HelpMode = "answer" | "explain" | "check";
 
 export interface HelpRequest {
-  /** "answer": write the answers; "explain": walk through the method. */
+  /** "answer": write the answers; "explain": walk through the method; "check": mark the student's answer. */
   mode?: HelpMode;
   subject: string;
   level: string;
@@ -41,6 +41,13 @@ Réponds en français. Donne directement les réponses, question par question, n
 Pour chaque réponse : une réponse rédigée au niveau de l'élève, puis une ligne « Pourquoi : » qui justifie en une phrase (citation du texte, règle de grammaire, calcul…).
 Si l'énoncé fait référence à un texte, une image ou un document que tu n'as pas, dis-le pour la question concernée au lieu d'inventer.`;
 
+const CHECK = `Tu corriges la réponse d'un élève de collège en France à un exercice de son manuel, comme un professeur avec son livre du professeur.
+Réponds en français, question par question, numérotées comme dans l'énoncé :
+- ✅ si la réponse est juste, ⚠️ si elle est incomplète, ❌ si elle est fausse ;
+- une phrase qui dit pourquoi ;
+- la correction rédigée quand la réponse n'est pas entièrement juste.
+Termine par une note sur 20 et un conseil. Si l'énoncé fait référence à un texte que tu n'as pas, dis-le au lieu d'inventer.`;
+
 const EXPLAIN = `Tu es un professeur particulier bienveillant pour un élève de collège en France.
 On te donne un exercice de manuel scolaire. Réponds en français, simplement, avec des phrases courtes.
 1. Explique en une ou deux phrases ce que l'exercice demande.
@@ -52,13 +59,14 @@ Si l'énoncé fait référence à un texte que tu n'as pas, dis-le et demande à
 export const askHomeworkHelp = async (req: HelpRequest, signal?: AbortSignal): Promise<string> => {
   const key = await getAiKey();
   if (!key) { throw new Error("Manuals_Ai_Error_No_Key"); }
+  if (req.mode === "check" && !req.attempt?.trim()) { throw new Error("Manuals_Ai_Error_No_Attempt"); }
   const model = await getAiModel();
 
   const where = [req.page ? `page ${req.page}` : "", req.exercise ? `exercice ${req.exercise}` : ""].filter(Boolean).join(", ");
   const user = [
     `Matière : ${req.subject} — classe de ${req.level} — manuel « ${req.manual} »${where ? ` (${where})` : ""}.`,
     `Énoncé :\n${req.statement.trim()}`,
-    req.attempt?.trim() ? `Ma réponse pour l'instant :\n${req.attempt.trim()}` : "",
+    req.attempt?.trim() ? `${req.mode === "check" ? "Ma réponse à corriger" : "Ma réponse pour l'instant"} :\n${req.attempt.trim()}` : "",
   ].filter(Boolean).join("\n\n");
 
   const response = await fetch(`${AI_BASE_URL}/chat/completions`, {
@@ -69,7 +77,7 @@ export const askHomeworkHelp = async (req: HelpRequest, signal?: AbortSignal): P
       model,
       temperature: 0.4,
       max_tokens: 1200,
-      messages: [{ role: "system", content: req.mode === "explain" ? EXPLAIN : ANSWER }, { role: "user", content: user }],
+      messages: [{ role: "system", content: req.mode === "explain" ? EXPLAIN : req.mode === "check" ? CHECK : ANSWER }, { role: "user", content: user }],
     }),
   });
 

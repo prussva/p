@@ -724,5 +724,12 @@
   "Manuals_Ai_Scan_Description": "Take a photo of your textbook, the text is read on your phone",
   "Manuals_Ai_Scan_Library": "Choose a photo",
   "Manuals_Ai_Error_Scan_Title": "Couldn't read the page",
-  "Manuals_Ai_Error_Scan_Description": "Take the photo again, flat and with more light."
+  "Manuals_Ai_Error_Scan_Description": "Take the photo again, flat and with more light.",
+  "Manuals_Ai_Mode_Check": "Check",
+  "Manuals_Ai_Ask_Check": "Check my answer",
+  "Manuals_Ai_Correction": "Correction",
+  "Manuals_Ai_Check_Attempt": "My answer",
+  "Manuals_Ai_Check_Empty": "Write your answer on the previous page first.",
+  "Manuals_Ai_Error_No_Attempt_Title": "Nothing to check",
+  "Manuals_Ai_Error_No_Attempt_Description": "Write your answer, then come back here to have it checked."
 }

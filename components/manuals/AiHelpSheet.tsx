@@ -27,11 +27,27 @@ const scanPage = async (source: "camera" | "library"): Promise<string | null> =>
   return text.replace(/-\n(?=\p{Ll})/gu, "").replace(/([^\n.!?:»])\n(?=\p{Ll})/gu, "$1 ").trim();
 };
 
+const MODE_LABELS: Record<HelpMode, string> = {
+  answer: "Manuals_Ai_Mode_Answer",
+  check: "Manuals_Ai_Mode_Check",
+  explain: "Manuals_Ai_Mode_Explain",
+};
+const ASK_LABELS: Record<HelpMode, string> = {
+  answer: "Manuals_Ai_Ask_Answer",
+  check: "Manuals_Ai_Ask_Check",
+  explain: "Manuals_Ai_Ask",
+};
+const RESULT_LABELS: Record<HelpMode, string> = {
+  answer: "Manuals_Ai_Answers",
+  check: "Manuals_Ai_Correction",
+  explain: "Manuals_Ai_Answer",
+};
+
 const ModeChips = ({ mode, onSelect }: { mode: HelpMode; onSelect: (m: HelpMode) => void }) => {
   const { colors, dark } = useTheme();
   return (
     <View style={{ flexDirection: "row", gap: 6, justifyContent: "center", paddingBottom: 12 }}>
-      {(["answer", "explain"] as const).map(m => {
+      {(["answer", "check", "explain"] as const).map(m => {
         const on = m === mode;
         return (
           <TouchableOpacity
@@ -45,7 +61,7 @@ const ModeChips = ({ mode, onSelect }: { mode: HelpMode; onSelect: (m: HelpMode)
             }}
           >
             <Typography variant="body2" weight={on ? "bold" : "medium"} color={on ? "#FFFFFF" : colors.text}>
-              {t(m === "answer" ? "Manuals_Ai_Mode_Answer" : "Manuals_Ai_Mode_Explain")}
+              {t(MODE_LABELS[m])}
             </Typography>
           </TouchableOpacity>
         );
@@ -185,12 +201,18 @@ export const AiHelpSheet = ({ visible, request, onClose, onUse }: Props) => {
               <List.Leading><Papicons name="Gallery" size={24} color={colors.text + "80"} /></List.Leading>
               <Typography variant="title">{t("Manuals_Ai_Scan_Library")}</Typography>
             </List.Item>
+            {mode === "check" ? (
+              <List.Item>
+                <Typography variant="body2" color="secondary">{t("Manuals_Ai_Check_Attempt")}</Typography>
+                <Typography variant="body1" numberOfLines={4}>{request.attempt?.trim() || t("Manuals_Ai_Check_Empty")}</Typography>
+              </List.Item>
+            ) : null}
             <List.Item onPress={hasKey && !loading ? () => void ask() : undefined}>
               <List.Leading>
                 {loading ? <ActivityIndicator /> : <Papicons name="Sparkles" size={24} color={hasKey ? colors.primary : colors.text + "40"} />}
               </List.Leading>
               <Typography variant="title" color={hasKey ? colors.primary : colors.text + "60"}>
-                {loading ? t("Manuals_Ai_Thinking") : t(mode === "answer" ? "Manuals_Ai_Ask_Answer" : "Manuals_Ai_Ask")}
+                {loading ? t("Manuals_Ai_Thinking") : t(ASK_LABELS[mode])}
               </Typography>
             </List.Item>
           </List.Section>
@@ -206,15 +228,17 @@ export const AiHelpSheet = ({ visible, request, onClose, onUse }: Props) => {
             <List.Section id="ai-answer">
               <List.SectionTitle>
                 <Papicons name="Sparkles" size={20} color={colors.text + "80"} />
-                <Typography variant="body1" weight="semibold" color="textSecondary">{t(mode === "answer" ? "Manuals_Ai_Answers" : "Manuals_Ai_Answer")}</Typography>
+                <Typography variant="body1" weight="semibold" color="textSecondary">{t(RESULT_LABELS[mode])}</Typography>
               </List.SectionTitle>
               <List.Item>
                 <Typography variant="body1" style={{ lineHeight: 22 }} selectable>{answer}</Typography>
               </List.Item>
-              <List.Item onPress={() => { onUse(answer); onClose(); }}>
-                <List.Leading><Papicons name="Copy" size={24} color={colors.primary} /></List.Leading>
-                <Typography variant="title" color={colors.primary}>{t("Manuals_Ai_Use")}</Typography>
-              </List.Item>
+              {mode !== "check" ? (
+                <List.Item onPress={() => { onUse(answer); onClose(); }}>
+                  <List.Leading><Papicons name="Copy" size={24} color={colors.primary} /></List.Leading>
+                  <Typography variant="title" color={colors.primary}>{t("Manuals_Ai_Use")}</Typography>
+                </List.Item>
+              ) : null}
             </List.Section>
           ) : null}
 

@@ -723,5 +723,12 @@
   "Manuals_Ai_Scan_Description": "Prends ton manuel en photo, le texte est lu sur ton téléphone",
   "Manuals_Ai_Scan_Library": "Choisir une photo",
   "Manuals_Ai_Error_Scan_Title": "Lecture impossible",
-  "Manuals_Ai_Error_Scan_Description": "Reprends la photo bien à plat, avec plus de lumière."
+  "Manuals_Ai_Error_Scan_Description": "Reprends la photo bien à plat, avec plus de lumière.",
+  "Manuals_Ai_Mode_Check": "Corriger",
+  "Manuals_Ai_Ask_Check": "Corriger ma réponse",
+  "Manuals_Ai_Correction": "Corrigé",
+  "Manuals_Ai_Check_Attempt": "Ma réponse",
+  "Manuals_Ai_Check_Empty": "Écris d'abord ta réponse dans la page précédente.",
+  "Manuals_Ai_Error_No_Attempt_Title": "Rien à corriger",
+  "Manuals_Ai_Error_No_Attempt_Description": "Écris ta réponse, puis reviens ici pour la faire corriger."
 }
