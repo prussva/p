@@ -31,3 +31,13 @@ Snapshot schema: `WatchSnapshot` in `utils/watch/syncWatch.ts` ⇄ `Models.swift
 
 The phone sends the next home ↔ school trip in `snapshot.transit` (see `utils/watch/syncWatch.ts`).
 The watch shows it on Accueil and in its own "Départ" tab (`Views/TransitView.swift`). Add that file to the watch target.
+
+## Complications (WidgetKit)
+
+`PapillonWatchWidgets/` is a watchOS Widget Extension: Départ, Prochain cours, Moyenne,
+for the rectangular, circular, inline and corner slots of the watch faces.
+
+1. File › New › Target › watchOS › Widget Extension, name it `PapillonWatchWidgets`, embed it in the watch app.
+2. Replace its generated Swift file with `PapillonWatchWidgets/PapillonWatchWidgets.swift`.
+3. Add `PapillonWatch/Models.swift`, `Theme.swift` and `SharedSnapshot.swift` to the extension target too.
+4. Give both targets the App Group `group.xyz.getpapillon.ios.watch` (Signing & Capabilities).

@@ -189,6 +189,27 @@ function RootNavigatorContent() {
         />
 
         <Stack.Screen
+          name="(features)/(manuals)/manuals"
+          options={{
+            headerShown: false,
+            headerTitle: t("Manuals_Title"),
+            headerTransparent: runsIOS26,
+            headerLargeTitle: false,
+            presentation: "modal",
+          }}
+        />
+        <Stack.Screen
+          name="(features)/(manuals)/manual"
+          options={{
+            headerShown: false,
+            headerTitle: t("Manuals_Title"),
+            headerTransparent: runsIOS26,
+            headerLargeTitle: false,
+            presentation: "modal",
+          }}
+        />
+
+        <Stack.Screen
           name="(features)/menu"
           options={{
             headerShown: false,

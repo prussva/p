@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useManualsStore } from '@/stores/manuals';
 import Stack from '@/ui/components/Stack';
 import { getCurrentPeriod } from '@/utils/grades/helper/period';
 
@@ -14,6 +15,7 @@ const HomeHeader = () => {
   const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { availableCanteenCards, attendancesPeriods, attendances, absencesCount, news } = useHomeHeaderData();
+  const manualsCount = useManualsStore(state => state.manuals.length);
   const currentAttendancePeriod = attendancesPeriods.length > 0
     ? getCurrentPeriod(attendancesPeriods)
     : undefined;
@@ -59,8 +61,16 @@ const HomeHeader = () => {
       color: "#0080ff",
       description: news[0]?.title ?? t("News_Empty_Title"),
       route: "/(features)/(news)/news"
+    },
+    {
+      title: t("Manuals_Title"),
+      image: require("@/assets/shaded_icons/manuals.png"),
+      icon: "paper",
+      color: "#2F6DB5",
+      description: manualsCount > 0 ? t("Manuals_Count", { count: manualsCount }) : t("Manuals_Home_Description"),
+      route: "/(features)/(manuals)/manuals"
     }
-  ], [availableCanteenCards, absencesCount, news, currentAttendancePeriod, attendancesPeriods, attendances, t]);
+  ], [availableCanteenCards, absencesCount, news, currentAttendancePeriod, attendancesPeriods, attendances, manualsCount, t]);
 
   return (
     <View style={{ paddingHorizontal: 0, width: "100%", flex: 1, overflow: "visible" }}>

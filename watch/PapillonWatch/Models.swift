@@ -36,6 +36,8 @@ struct WTask: Codable, Equatable, Identifiable {
     var title: String
     var due: TimeInterval
     var done: Bool
+    /// Textbook page it points at, e.g. "p. 143 · ex. 12 à 15".
+    var ref: String?
     var dueDate: Date { Date(timeIntervalSince1970: due) }
 }
 

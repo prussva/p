@@ -12,6 +12,12 @@ struct TaskRow: View {
                 Text(relativeDay(task.dueDate)).font(.sn(11, .medium)).foregroundStyle(.secondary)
             }
             Text(task.title).font(.sn(14, .medium)).lineLimit(3)
+            if let ref = task.ref {
+                Label(ref, systemImage: "book.closed.fill")
+                    .font(.sn(12, .semibold)).foregroundStyle(tint)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(tint.opacity(0.18), in: Capsule())
+            }
         }
         .padding(10)
         .background {

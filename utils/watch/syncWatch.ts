@@ -8,6 +8,7 @@ import { getSubjectName } from "@/utils/subjects/name";
 import { error, warn } from "@/utils/logger/logger";
 import { sendToWatch, watchIsSupported } from "@/modules/papillon-watch";
 import { useAccountStore } from "@/stores/account";
+import { findManualRefs, formatRef } from "@/utils/manuals/refs";
 import { formatDistance, formatMinutes, getTransitProvider, isCurrentLocation, planSchoolTrip } from "@/utils/transit/plan";
 
 /**
@@ -19,7 +20,7 @@ export interface WatchSnapshot {
   updated: number;
   account: { name: string };
   courses: { id: string; name: string; room?: string; teacher?: string; color: string; start: number; end: number; canceled: boolean }[];
-  tasks: { id: string; subject: string; emoji: string; color: string; title: string; due: number; done: boolean }[];
+  tasks: { id: string; subject: string; emoji: string; color: string; title: string; due: number; done: boolean; ref?: string }[];
   grades: {
     average?: number;
     classAverage?: number;
@@ -97,6 +98,7 @@ export async function syncWatch(force = false): Promise<void> {
       title: stripHtml(h.content).slice(0, 140),
       due: sec(h.dueDate),
       done: h.isDone,
+      ref: (() => { const r = findManualRefs(h.content)[0]; return r ? formatRef(r) : undefined; })(),
     }));
 
   const grades: WatchSnapshot["grades"] = { recent: [] };
