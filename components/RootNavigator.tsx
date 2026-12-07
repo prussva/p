@@ -177,6 +177,17 @@ function RootNavigatorContent() {
         />
 
         <Stack.Screen
+          name="(features)/menu"
+          options={{
+            headerShown: false,
+            headerTitle: t("Home_Menu_Button_Title"),
+            headerTransparent: runsIOS26,
+            headerLargeTitle: false,
+            presentation: "modal",
+          }}
+        />
+
+        <Stack.Screen
           name="(modals)/tasks/custom"
           options={{
             headerShown: false,
