@@ -20,6 +20,9 @@ import Typography from "@/ui/components/Typography";
 import List from "@/ui/new/List";
 import { findManualRefs, formatRef, ManualRef, subjectMatches } from "@/utils/manuals/refs";
 
+// Stable fallback: a new [] in the selector would re-render forever.
+const NO_ANSWERS: ManualAnswer[] = [];
+
 type Draft = { id?: string; page: string; exercise: string; text: string; homework?: string };
 
 const AnswerSheet = ({ draft, manual, onChange, onClose, onSave, onDelete }: {
@@ -116,7 +119,7 @@ const ManualView = () => {
   const [draft, setDraft] = useState<Draft | null>(null);
 
   const manual = useManualsStore(s => s.manuals.find(m => m.id === id));
-  const answers = useManualsStore(s => s.answers[id ?? ""] ?? []);
+  const answers = useManualsStore(s => s.answers[id ?? ""] ?? NO_ANSWERS);
   const { saveAnswer, removeAnswer, removeManual } = useManualsStore.getState();
 
   const week = getWeekNumberFromDate(new Date());
