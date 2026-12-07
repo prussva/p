@@ -212,6 +212,15 @@ export default function SettingsIndex() {
         router.navigate("/(settings)/features")
       }
     },
+    {
+      icon: <Papicons name={"Bus"} />,
+      title: t("Settings_Transport_Title"),
+      description: t("Settings_Transport_Description"),
+      color: "#E8901C",
+      onPress: () => {
+        router.navigate("/(settings)/transport")
+      }
+    },
     ...(MAGIC_AVAILABLE ? [{
       icon: <Papicons name={"Sparkles"} />,
       title: "Magic+",
