@@ -2,14 +2,15 @@ import { Papicons } from '@getpapillon/papicons'
 import { router } from 'expo-router'
 import { useTheme } from 'expo-router/react-navigation'
 import { t } from 'i18next'
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import { Platform, RefreshControl, View } from 'react-native'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Platform, RefreshControl, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { getWeekRangeForDate } from '@/database/useCanteen'
 import { allowAllAuthRetries } from '@/services/auth/coordinator'
 import { getManager, subscribeManagerUpdate } from '@/services/shared'
 import type { CanteenMenu, Food, Meal } from '@/services/shared/canteen'
+import Calendar, { CalendarRef } from '@/ui/components/Calendar'
 import ChipButton from '@/ui/components/ChipButton'
 import { Dynamic } from '@/ui/components/Dynamic'
 import Icon from '@/ui/components/Icon'
@@ -29,58 +30,67 @@ type CourseKey = 'entry' | 'main' | 'side' | 'cheese' | 'dessert' | 'drink'
 
 const ALLERGEN_COLOR = '#E8901C'
 
-const COURSES: { key: CourseKey; label: string; icon: string }[] = [
-  { key: 'entry', label: 'Menu_Course_Entry', icon: 'Apple' },
-  { key: 'main', label: 'Menu_Course_Main', icon: 'Cutlery' },
-  { key: 'side', label: 'Menu_Course_Side', icon: 'Cutlery' },
-  { key: 'cheese', label: 'Menu_Course_Cheese', icon: 'Sparkles' },
-  { key: 'dessert', label: 'Menu_Course_Dessert', icon: 'Sparkles' },
-  { key: 'drink', label: 'Menu_Course_Drink', icon: 'Sun' },
+const COURSES: { key: CourseKey; label: string; icon: string; emoji: string }[] = [
+  { key: 'entry', label: 'Menu_Course_Entry', icon: 'Apple', emoji: '🥗' },
+  { key: 'main', label: 'Menu_Course_Main', icon: 'Cutlery', emoji: '🍽️' },
+  { key: 'side', label: 'Menu_Course_Side', icon: 'Cutlery', emoji: '🍚' },
+  { key: 'cheese', label: 'Menu_Course_Cheese', icon: 'Star', emoji: '🧀' },
+  { key: 'dessert', label: 'Menu_Course_Dessert', icon: 'Heart', emoji: '🍰' },
+  { key: 'drink', label: 'Menu_Course_Drink', icon: 'Sun', emoji: '🥤' },
 ]
+
+// Dish name → emoji, the way subjects get one. First match wins; the course's emoji otherwise.
+const DISH_EMOJIS: [RegExp, string][] = [
+  [/poulet|volaille|dinde|nugget/i, '🍗'], [/poisson|colin|cabillaud|saumon|thon|merlu|lieu/i, '🐟'],
+  [/b(oe|œ)uf|steak|bourguignon|viande|porc|r[oô]ti|saucisse|jambon/i, '🥩'], [/p[aâ]tes|spaghetti|lasagne|macaroni|tortellini|penne/i, '🍝'],
+  [/pizza/i, '🍕'], [/burger/i, '🍔'], [/frites/i, '🍟'], [/riz|pilaf/i, '🍚'], [/pur[ée]e|pomme(s)? de terre|gratin/i, '🥔'],
+  [/haricot|petits? pois|flageolet|lentille/i, '🫛'], [/carotte/i, '🥕'], [/tomate/i, '🍅'], [/salade|crudit|concombre|betterave/i, '🥗'],
+  [/soupe|potage|velout/i, '🍲'], [/(oe|œ)uf|omelette/i, '🥚'], [/yaourt|fromage blanc|petit suisse/i, '🥛'],
+  [/fromage|camembert|emmental|comt[ée]|brie|chèvre|chevre/i, '🧀'], [/tarte/i, '🥧'], [/g[aâ]teau|cake|brownie|muffin/i, '🍰'],
+  [/compote|pomme/i, '🍎'], [/banane/i, '🍌'], [/orange|cl[ée]mentine|mandarine/i, '🍊'], [/fruit|poire|kiwi|raisin/i, '🍐'],
+  [/glace|sorbet/i, '🍨'], [/cr[eè]me|flan|mousse|liégeois/i, '🍮'], [/pain|baguette/i, '🥖'], [/eau|jus|lait/i, '🥤'],
+]
+const dishEmoji = (name: string, fallback: string) => DISH_EMOJIS.find(([re]) => re.test(name))?.[1] ?? fallback
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString()
 
-/** Pastille de jour / de service, même style que les sélecteurs de Papillon. */
-const Pill = ({ selected, onPress, children, dot }: { selected: boolean; onPress: () => void; children: React.ReactNode; dot?: boolean }) => {
-  const { colors } = useTheme()
+/** Two-way segmented control, in the look of the native iOS one. */
+const Segmented = ({ options, selected, onSelect }: { options: string[]; selected: number; onSelect: (i: number) => void }) => {
+  const { colors, dark } = useTheme()
   return (
-    <ListTouchable onPress={onPress}>
-      <Stack
-        hAlign='center'
-        vAlign='center'
-        padding={[14, 8]}
-        radius={300}
-        backgroundColor={selected ? colors.primary : colors.card}
-        style={{ borderWidth: selected ? 0 : 1, borderColor: colors.text + '18' }}
-      >
-        {children}
-        {dot && (
-          <View
-            style={{
-              width: 5,
-              height: 5,
-              borderRadius: 3,
-              marginTop: 2,
-              backgroundColor: selected ? '#fff' : ALLERGEN_COLOR,
-            }}
-          />
-        )}
-      </Stack>
-    </ListTouchable>
+    <Stack direction='horizontal' radius={100} padding={3} backgroundColor={dark ? 'rgba(118,118,128,0.24)' : 'rgba(118,118,128,0.12)'}>
+      {options.map((label, i) => (
+        <View key={label} style={{ flex: 1 }}>
+          <ListTouchable onPress={() => onSelect(i)}>
+            <Stack
+              hAlign='center'
+              vAlign='center'
+              radius={100}
+              padding={[0, 7]}
+              backgroundColor={i === selected ? (dark ? '#636366' : '#FFFFFF') : undefined}
+              noShadow={i !== selected}
+            >
+              <Typography variant='body2' weight={i === selected ? 'semibold' : 'medium'} color={colors.text}>{label}</Typography>
+            </Stack>
+          </ListTouchable>
+        </View>
+      ))}
+    </Stack>
   )
 }
 
-const AllergenChips = ({ allergens }: { allergens?: string[] }) => {
+const Allergens = ({ allergens }: { allergens?: string[] }) => {
   const { dark } = useTheme()
   if (!allergens?.length) { return null }
-  const color = adjust(ALLERGEN_COLOR, dark ? 0.3 : -0.3)
+  const color = adjust(ALLERGEN_COLOR, dark ? 0.35 : -0.25)
   return (
-    <Stack direction='horizontal' gap={6} style={{ flexWrap: 'wrap', marginTop: 4 }}>
-      {allergens.map(a => (
-        <Stack key={a} padding={[10, 3]} radius={10} backgroundColor={ALLERGEN_COLOR + '22'}>
-          <Typography variant='caption' weight='semibold' color={color}>{a}</Typography>
-        </Stack>
-      ))}
+    <Stack direction='horizontal' gap={5} hAlign='center' style={{ marginTop: 2 }}>
+      <Icon papicon size={15} fill={color}>
+        <Papicons name='AlertTriangle' />
+      </Icon>
+      <Typography variant='body2' weight='semibold' color={color} style={{ flex: 1 }} numberOfLines={2}>
+        {allergens.join(' · ')}
+      </Typography>
     </Stack>
   )
 }
@@ -97,15 +107,8 @@ const MenuView = () => {
   const [loading, setLoading] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
 
+  const calendarRef = useRef<CalendarRef>(null)
   const week = useMemo(() => getWeekRangeForDate(date), [date])
-  const weekDays = useMemo(
-    () => Array.from({ length: 5 }, (_, i) => {
-      const d = new Date(week.start)
-      d.setDate(d.getDate() + i)
-      return d
-    }),
-    [week.start]
-  )
 
   const load = useCallback(async () => {
     try {
@@ -136,6 +139,13 @@ const MenuView = () => {
 
   return (
     <>
+      <Calendar
+        ref={calendarRef}
+        date={date}
+        onDateChange={setDate}
+        color={colors.primary}
+      />
+
       <TabHeader
         showAndroidBackButton
         modal
@@ -145,43 +155,19 @@ const MenuView = () => {
             color={colors.primary}
             leading={t('Home_Menu_Button_Title')}
             subtitle={date.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
-            chevron={false}
+            chevron
             loading={loading}
+            onPress={() => calendarRef.current?.toggle()}
           />
         }
         bottom={
-          <Stack gap={8} style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
-            <Stack direction='horizontal' gap={6}>
-              {weekDays.map(d => (
-                <View key={d.toISOString()} style={{ flex: 1 }}>
-                  <Pill
-                    selected={sameDay(d, date)}
-                    onPress={() => setDate(d)}
-                    dot={menus.some(m => sameDay(new Date(m.date), d))}
-                  >
-                    <Typography variant='caption' weight='semibold' color={sameDay(d, date) ? '#FFFFFF' : 'textSecondary'}>
-                      {d.toLocaleDateString(undefined, { weekday: 'short' })}
-                    </Typography>
-                    <Typography variant='h5' color={sameDay(d, date) ? '#FFFFFF' : 'textPrimary'}>
-                      {d.getDate()}
-                    </Typography>
-                  </Pill>
-                </View>
-              ))}
-            </Stack>
-            <Stack direction='horizontal' gap={6}>
-              <View style={{ flex: 1 }}>
-                <Pill selected={meal === 'lunch'} onPress={() => setMeal('lunch')}>
-                  <Typography variant='body1' weight='semibold' color={meal === 'lunch' ? '#FFFFFF' : 'textPrimary'}>{t('Menu_Lunch')}</Typography>
-                </Pill>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Pill selected={meal === 'dinner'} onPress={() => setMeal('dinner')}>
-                  <Typography variant='body1' weight='semibold' color={meal === 'dinner' ? '#FFFFFF' : 'textPrimary'}>{t('Menu_Dinner')}</Typography>
-                </Pill>
-              </View>
-            </Stack>
-          </Stack>
+          <View style={{ paddingHorizontal: 16, paddingBottom: 8, width: '100%' }}>
+            <Segmented
+              options={[t('Menu_Lunch'), t('Menu_Dinner')]}
+              selected={meal === 'lunch' ? 0 : 1}
+              onSelect={i => setMeal(i === 0 ? 'lunch' : 'dinner')}
+            />
+          </View>
         }
         trailing={
           Platform.OS === 'ios' ? (
@@ -226,17 +212,23 @@ const MenuView = () => {
         {sections.map(section => (
           <List.Section key={section.key}>
             <List.SectionTitle>
-              <List.Label>{t(section.label)}</List.Label>
+              <Icon opacity={0.5} size={20}>
+                <Papicons name={section.icon} />
+              </Icon>
+              <Typography variant='body1' weight='semibold' color='textSecondary' style={{ flex: 1 }}>
+                {t(section.label)}
+              </Typography>
+              <Typography variant='title' weight='medium' color='textSecondary'>
+                {section.foods.length}
+              </Typography>
             </List.SectionTitle>
             {section.foods.map((food, i) => (
               <List.Item key={`${section.key}-${i}-${food.name}`}>
                 <List.Leading>
-                  <Icon>
-                    <Papicons name={section.icon} />
-                  </Icon>
+                  <Text style={{ fontSize: 26 }}>{dishEmoji(food.name, section.emoji)}</Text>
                 </List.Leading>
                 <Typography variant='title'>{food.name}</Typography>
-                <AllergenChips allergens={food.allergens} />
+                <Allergens allergens={food.allergens} />
               </List.Item>
             ))}
           </List.Section>
